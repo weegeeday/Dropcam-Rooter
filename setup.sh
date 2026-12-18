@@ -4,15 +4,15 @@ set -e
 echo "=== Dropcam A5s Rooting Toolchain: Setup Environment ==="
 
 # 1. Install host package dependencies
-echo "[+] Installing system dependencies (mtd-utils, libusb, netcat, wget, git, make, gcc)..."
+echo "[+] Installing system dependencies (mtd-utils, libusb, socat, wget, git, make, gcc)..."
 if [ -f /usr/bin/apt-get ]; then
     echo "    Detected Debian/Ubuntu/Pop!_OS system. Please enter sudo password if prompted."
-    sudo apt-get update && sudo apt-get install -y mtd-utils libusb-1.0-0-dev netcat-openbsd wget git make gcc python3-venv
+    sudo apt-get update && sudo apt-get install -y mtd-utils libusb-1.0-0-dev socat wget git make gcc python3-venv
 elif [ -f /usr/bin/dnf ]; then
     echo "    Detected Fedora system. Please enter sudo password if prompted."
-    sudo dnf install -y mtd-utils libusb1-devel netcat wget git make gcc python3
+    sudo dnf install -y mtd-utils libusb1-devel socat wget git make gcc python3
 else
-    echo "[!] Unknown package manager. Please ensure 'mtd-utils', 'libusb-1.0-dev', 'netcat', 'wget', 'git', 'make', and 'gcc' are installed manually."
+    echo "[!] Unknown package manager. Please ensure 'mtd-utils', 'libusb-1.0-dev', 'socat', 'wget', 'git', 'make', and 'gcc' are installed manually."
 fi
 
 # 2. Check and clone gopro-usb-tools if not already in a clone

@@ -13,29 +13,17 @@ This error is output by the `gpboot` utility when it cannot communicate with the
 
 ---
 
-## 2. Error: "ipv4: Address already assigned"
-This occurs on the host system because the camera's USB Ethernet interface (`usb0`) generates a random MAC address on every boot. This causes Linux to treat it as a new network interface name, leaving the static IP bound to a now-disconnected interface.
-*   **Resolution:** Our updated scripts automatically scan for this conflict and delete the old IP registration. If you still encounter routing issues, run:
-    ```bash
-    sudo ip addr flush dev <old_interface_name>
-    ```
+## 2. Host address conflict
 
----
+A USB gadget can reappear with a different interface name. The scripts reject duplicate host addresses and mismatched network prefixes. They leave all existing interfaces untouched. Verify the adapter identity and network configuration before proceeding.
 
-## 3. Error: "Destination path already exists" (jefferson parser)
-This error is thrown by the `jefferson` filesystem extractor if the target extraction directory (`workspace/adc_extracted`) is not empty.
-*   **Resolution:**
-    The script automatically attempts to clean up this directory. If it fails due to file ownership permissions (files previously written by root), run this command on your host PC to regain ownership:
-    ```bash
-    sudo chown -R $USER:$USER workspace/
-    ```
+## 3. Existing extraction directory
 
----
+Each run now uses a fresh, private directory. A pre-existing extraction path is unexpected. Stop and inspect it. Retain the original configuration backup securely.
 
-## 4. Telnet fails with "Connection refused"
-This occurs if the host IP routing is incorrect or if the interface is being managed by NetworkManager.
-*   **Resolution:**
-    If you are running a system with NetworkManager (like Pop!_OS or Ubuntu), NetworkManager will attempt to run DHCP on the USB Ethernet interface, eventually timing out and disabling the link. Our scripts run `sudo nmcli device set <interface> managed no` to prevent this. Ensure NetworkManager is not overriding your static IP (`192.168.75.1` or `10.9.9.2`).
+## 4. USB route unavailable
+
+The scripts require a preconfigured direct route via an isolated USB gadget. They do not disable NetworkManager. A LAN route, a default gateway on the gadget, or an unexpected host address will fail the check.
 
 ---
 

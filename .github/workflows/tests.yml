@@ -1,0 +1,21 @@
+name: Boot and flash safety tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host listener dependency
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends socat
+      - run: |
+          sh -n ie_auto.sh
+          bash -n root_camera.sh
+          bash -n transfer.sh
+          bash -n flash-safety.sh
+          bash -n rooted_toolkit.sh
+          bash tests/test-hd-gating.sh
+          bash tests/test-flash-safety.sh
+          bash tests/test-inspection.sh
+          python3 tests/test-listener.py

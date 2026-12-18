@@ -18,15 +18,41 @@ If you're looking for software to use your dropcam after its been rooted, check 
 ## Requirements
 
 ### Host System
-*   A Linux host system (Debian, Ubuntu, Pop!_OS, or Fedora are supported out of the box).
+*   A Linux host system such as Debian, Ubuntu, Pop!_OS, or Fedora.
 *   A functional compiler and standard build tools (`gcc`, `make`, `git`).
-*   Network management tools (`iproute2`, `netcat`, `ping`).
+*   Linux networking tools (`iproute2`, `socat`, `ping`). Host transfers require interface binding and an IPv4 peer restriction. The scripts stop if these checks cannot be enforced. There is no wildcard listener fallback.
 *   Python 3 and `pip` (to install the `jefferson` JFFS2 filesystem extractor).
 
 ### Target Hardware
-*   An Ambarella A5s-based Dropcam (e.g., Dropcam 2013).
+*   An Ambarella A5s-based Dropcam, including the legacy Dropcam Pro hardware revision 3.
 *   A Micro-USB cable connected directly to the host PC.
 *   Physical access to the camera's bootloader button.
+
+## Host network and configuration safety
+
+The USB paths require an existing direct route through a Linux USB Ethernet gadget, with exactly one owner of the expected host address and prefix. They never delete addresses, disable NetworkManager or change link state. Renamed host interfaces are supported. Set `DROPCAM_USB_IFACE` to restrict the check to one interface. A default-route interface is rejected.
+
+The full installer refuses existing startup hooks, account overrides, access keys, missing or unsupported hardware versions and unsafe configuration paths. It saves each original dump in a separate private directory. Protect that directory and keep an independent backup. These files can contain credentials. The raw image clears the root password and starts an unauthenticated network shell. Never expose it to an untrusted network.
+
+`root_camera.sh --inspect <extracted-directory>` runs only the local configuration checks. It requires a supported hardware version and some device-specific evidence, a nonempty regular `softmac` or `bpcmap.bin` file. This conservative check rejects unfamiliar layouts. It does not prove that the extraction is complete or that recovery will work. No device is contacted or file modified by inspection.
+
+## Dropcam Pro v3
+
+Before rebuilding an image, the host requires exactly one `mtd9` entry named `adc` in `/proc/mtd` (3 MiB with 128 KiB erase blocks). The padded image requires all 24 blocks. A missing, nonzero or invalid `/sys/class/mtd/mtd9/bad_blocks` counter blocks the operation, including on older kernels without this attribute. A zero count cannot guarantee that a later erase or write will succeed. It waits for the transfer to finish and rejects short or oversized dumps. Both transfer directions have a deadline.
+
+The boot script reads `/mnt/dropcam/hwver`. The USB and Wi-Fi changes below run only on hardware version 3. Hardware versions 1 and 2 (Dropcam HD) run the original boot script commands.
+
+On a normal boot, the stock firmware can claim the USB port for the “Nest Cam Setup” disk. When the Ethernet gadget driver is available, the startup hook configures `usb0` at `192.168.75.2/24` and rechecks it during startup. USB driver diagnostics are in `/tmp/usb-ether.log` on the camera.
+
+The hook brings up `wlan0` before Wi-Fi association, checks for an existing supplicant, and requests reconnection if the interface goes down again. Droprcam’s installer adds its own supervisor. The raw hook remains compatible with older HD installers. On cameras already managed by Droprcam, rerun its matching installer to update startup settings. The toolkit refuses to overwrite a managed hook.
+
+## Flash safety check
+
+On every camera model the host checks the original and rebuilt sizes. It compares the original SHA-256 digest with the camera at capture, checks the backup and camera again before upload, and requires another match immediately before erase. The replacement has a separate SHA-256 check. Missing or different evidence stops the update. These comparisons detect changed contents. They cannot distinguish devices with byte-identical partitions.
+
+Host listeners bind to the routed interface and its exact IPv4 address, and accept a single expected peer address. This limits exposure on multihomed hosts. It provides neither encryption nor peer authentication. Keep the link isolated.
+
+The camera must provide `sha256sum`. Success requires acknowledgement of erase, write and sync. If the result is uncertain, keep power connected and verify the device state before any retry.
 
 ## Documentation Quick Links
 
@@ -39,4 +65,5 @@ If you're looking for software to use your dropcam after its been rooted, check 
 
 *   **evilwombat**: Author of [gopro-usb-tools](https://github.com/evilwombat/gopro-usb-tools), providing the critical bootloader capabilities, RAM bootstrap files, and USB memory loader interface.
 *   **Kris Brosch (Include Security)**: For the pioneering hardware reverse-engineering research and documentation on the Dropcam's board layout, boot behavior, and serial command interface, which provided the foundational architecture knowledge for this project. Detailed in their [Include Security Blog Post](https://blog.includesecurity.com/2014/04/reversing-the-dropcam-part-2-rooting-your-dropcam/).
+*   **[lispmeister](https://github.com/lispmeister)** — Contributed Dropcam Pro v3 support, including hardware-specific initialization, USB Ethernet recovery, Wi-Fi stability improvements, and flash safety checks.
 *   **Gemini**: Doing so much of the work, and helping out. 

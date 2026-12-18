@@ -9,43 +9,19 @@ echo "============================================="
 echo "How is the camera connected?"
 echo "  1) Over USB cable (Static IP: 192.168.75.2)"
 echo "  2) Over Wi-Fi (Custom IP)"
-read -p "Select option [1/2]: " CONN_OPTION
+read -r -p "Select option [1/2]: " CONN_OPTION
 
 if [ "$CONN_OPTION" = "1" ]; then
     CAMERA_IP="192.168.75.2"
-    echo "[+] USB mode selected. Checking host network interface..."
-    
-    USB_IFACE=""
-    # Find active USB Ethernet adapter
-    USB_IFACE=$(ip -o link show | awk -F': ' '{print $2}' | grep -E "^usb|^enp|^enx" | head -n 1) || true
-    if [ -z "$USB_IFACE" ]; then
-        echo "[!] Warning: No USB Ethernet interface detected. Please make sure the USB cable is connected."
-        read -p "Enter interface name manually (e.g. usb0): " USB_IFACE
+    # shellcheck source=host-usb.sh
+    source "$(dirname "$0")/host-usb.sh"
+    # shellcheck disable=SC2034 # Pin the transfer listener to this verified device.
+    if ! USB_IFACE=$(verified_usb_route "$CAMERA_IP" 192.168.75.1); then
+        echo "No verified direct USB route with host address 192.168.75.1/24. Stopping." >&2
+        exit 1
     fi
-
-    # Find and remove conflicting IP from any other interface (due to random MAC on reboot)
-    CONFLICT_IFACE=$(ip -o addr show | grep "192.168.75.1" | awk '{print $2}')
-    if [ -n "$CONFLICT_IFACE" ] && [ "$CONFLICT_IFACE" != "$USB_IFACE" ]; then
-        echo "[+] Removing conflicting IP 192.168.75.1 from old interface $CONFLICT_IFACE..."
-        sudo ip addr del 192.168.75.1/24 dev "$CONFLICT_IFACE" || true
-    fi
-
-    # Disable NetworkManager on this interface to prevent DHCP overrides
-    if command -v nmcli &> /dev/null; then
-        echo "[+] Disabling NetworkManager control on interface $USB_IFACE..."
-        sudo nmcli device set "$USB_IFACE" managed no || true
-    fi
-
-    # Check if active interface already has this IP assigned
-    if ! ip -o addr show dev "$USB_IFACE" | grep -q "192.168.75.1"; then
-        echo "[+] Configuring host IP 192.168.75.1 on interface $USB_IFACE (requires sudo)..."
-        sudo ip addr add 192.168.75.1/24 dev "$USB_IFACE"
-    else
-        echo "  [✓] Host IP 192.168.75.1 is already configured on interface $USB_IFACE."
-    fi
-    sudo ip link set "$USB_IFACE" up || true
 else
-    read -p "Enter camera's Wi-Fi IP address (e.g. 192.168.1.130): " CAMERA_IP
+    read -r -p "Enter camera's Wi-Fi IP address (e.g. 192.168.1.130): " CAMERA_IP
 fi
 
 # 2. Verify connection via ping
@@ -63,7 +39,7 @@ echo "=== Actions ==="
 echo "  1) Open interactive shell (Telnet/SSH)"
 echo "  2) Edit Wi-Fi credentials"
 echo "  3) Update boot script (ie_auto.sh)"
-read -p "Choose action [1/3]: " ACTION_OPTION
+read -r -p "Choose action [1/3]: " ACTION_OPTION
 
 if [ "$ACTION_OPTION" = "1" ]; then
     echo "[+] Attempting SSH connection first..."
@@ -74,8 +50,9 @@ if [ "$ACTION_OPTION" = "1" ]; then
         telnet "$CAMERA_IP" || true
     fi
 elif [ "$ACTION_OPTION" = "2" ]; then
-    read -p "Enter new Wi-Fi SSID: " NEW_SSID
-    read -p "Enter new Wi-Fi Password: " NEW_PASS
+    read -r -p "Enter new Wi-Fi SSID: " NEW_SSID
+    read -r -s -p "Enter new Wi-Fi Password: " NEW_PASS
+    echo
 
     echo "[+] Writing new Wi-Fi profile to camera..."
     # Generate remote commands
@@ -112,24 +89,14 @@ elif [ "$ACTION_OPTION" = "3" ]; then
         HOST_IP=$(ip route get "$CAMERA_IP" | grep -oP 'src \K\S+')
     fi
 
-    echo "[+] Starting local sender port on host..."
-    # Listen on port 1234 and send ie_auto.sh when camera connects
-    nc -l -p 1234 < ie_auto.sh &
-    NC_PID=$!
-    
-    echo "[+] Transferring ie_auto.sh to camera..."
-    (
-      sleep 2
-      echo "nc $HOST_IP 1234 > /mnt/dropcam/ie_auto.sh"
-      sleep 2
-      echo "chmod +x /mnt/dropcam/ie_auto.sh"
-      sleep 2
-      echo "echo '=== ie_auto.sh updated! ==='"
-      echo "exit"
-    ) | telnet "$CAMERA_IP" || true
-    
-    # Wait for host sender to complete
-    wait $NC_PID
+    # shellcheck source=transfer.sh
+    source "$(dirname "$0")/transfer.sh"
+    trap stop_listener EXIT
+    trap 'exit 1' INT TERM HUP
+    if ! update_unmanaged_hook "$CAMERA_IP" "$HOST_IP" ie_auto.sh; then
+        echo "[!] Cannot safely replace this hook. For managed cameras use the Droprcam installer." >&2
+        exit 1
+    fi
     echo "[✓] Boot script updated successfully!"
 else
     echo "[!] Invalid action selected."
