@@ -1,0 +1,6 @@
+/workspace/
+/gopro-usb-tools/
+/venv/
+adc_stock*.bin
+.adc_stock.*
+adc_new.bin
