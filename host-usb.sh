@@ -55,7 +55,9 @@ unconfigured_usb_gadgets() {
         [[ -e $path ]] || continue
         iface=${path##*/}
         [[ ${DROPCAM_USB_IFACE:-$iface} == "$iface" ]] || continue
-        usb_gadget "$iface" && usb_isolated "$iface" || continue
+        if ! usb_gadget "$iface" || ! usb_isolated "$iface"; then
+            continue
+        fi
         # Never touch interfaces that already carry a global IPv4 address (e.g. USB LAN docks).
         if awk -v dev="$iface" '$2 == dev && $3 == "inet" && /scope global/ { found=1 } END { exit !found }' <<<"$addresses"; then
             continue
