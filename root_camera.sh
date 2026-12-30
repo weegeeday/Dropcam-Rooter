@@ -64,15 +64,11 @@ else
     echo "[+] Skipping bootloader, attempting to connect directly..."
 fi
 
-# Require a configured, isolated USB route. Do not change host networking.
+# Require a verified, isolated USB route (offering safe setup if unconfigured).
 # shellcheck source=host-usb.sh
 source "$script_dir/host-usb.sh"
 USB_IFACE=""
-for _ in {1..30}; do
-    if USB_IFACE=$(verified_usb_route "$RAM_CAMERA" 10.9.9.2); then break; fi
-    sleep 1
-done
-if [[ -z $USB_IFACE ]]; then
+if ! USB_IFACE=$(ensure_usb_route "$RAM_CAMERA" 10.9.9.2 30); then
     echo "No verified direct USB route with host address 10.9.9.2/24. Stopping." >&2
     exit 1
 fi
@@ -111,6 +107,9 @@ trap 'exit 1' INT TERM HUP
 echo "[+] Checking camera partition..."
 remote_checked "$RAM_CAMERA" 15 'test -c /dev/mtd9 || echo ambarella-nand > /sys/bus/platform/drivers/ambarella-nand/bind' >/dev/null
 check_geometry
+bad_blocks=$(( (PARTITION_BYTES - USABLE_BYTES) / ERASE_BYTES ))
+usable_blocks=$(( USABLE_BYTES / ERASE_BYTES ))
+echo "  [✓] Verified mtd9 (adc): $usable_blocks/24 usable erase blocks ($bad_blocks bad block(s), $USABLE_BYTES bytes)."
 if ! receive_dump "$pending_dump"; then
     echo "[!] Configuration dump failed size, transfer or original checksum verification. Flash was not erased." >&2
     exit 1
@@ -141,7 +140,7 @@ if [ -z "$JEFFERSON" ]; then
 fi
 "$JEFFERSON" -d "$WORKSPACE_DIR" "$stock"
 
-check_stock_tree "$WORKSPACE_DIR"
+check_stock_tree --prompt-existing "$WORKSPACE_DIR"
 echo "The raw image clears the root password and starts an unauthenticated network shell." >&2
 read -r -p "Confirm an independent backup and an isolated network by typing CONFIRM: " answer
 [[ $answer == CONFIRM ]] || exit 1
@@ -151,6 +150,7 @@ echo
 
 # 5. Create modified wpa_supplicant.conf
 echo "[+] Configuring Wi-Fi profile..."
+rm -f "$WORKSPACE_DIR/wpa_supplicant.conf" "$WORKSPACE_DIR/shadow" "$WORKSPACE_DIR/ie_auto.sh"
 cat << EOF > "$WORKSPACE_DIR/wpa_supplicant.conf"
 ctrl_interface=/var/run/wpa_supplicant
 update_config=1
@@ -187,7 +187,7 @@ chmod +x "$WORKSPACE_DIR/ie_auto.sh"
 # 8. Compile the JFFS2 partition image
 echo "[+] Compiling new JFFS2 image..."
 mkdir -p "$OUTPUT_DIR"
-mkfs.jffs2 -d "$WORKSPACE_DIR" -o "$OUTPUT_DIR/adc_new.bin" -e 0x20000 --pad=3145728 -l
+mkfs.jffs2 -d "$WORKSPACE_DIR" -o "$OUTPUT_DIR/adc_new.bin" -e 0x20000 --pad="$USABLE_BYTES" -l
 echo "  [✓] Image compiled successfully at: $OUTPUT_DIR/adc_new.bin"
 
 # 9. Check both images and require positive acknowledgements before and after writing.

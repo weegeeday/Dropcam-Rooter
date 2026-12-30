@@ -11,6 +11,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends socat
       - run: |
           sh -n ie_auto.sh
+          bash -n host-usb.sh
           bash -n root_camera.sh
           bash -n transfer.sh
           bash -n flash-safety.sh

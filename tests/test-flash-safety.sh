@@ -85,6 +85,11 @@ remote_checked() {
             esac
             case "$FAIL" in
                 bad) echo ADC_BAD_BLOCKS=1 ;;
+                too_many_bad) echo ADC_BAD_BLOCKS=21 ;;
+                usable_23) echo ADC_USABLE_BYTES=3014656 ;;
+                usable_unaligned) echo ADC_USABLE_BYTES=3014655 ;;
+                usable_oversized) echo ADC_USABLE_BYTES=3276800 ;;
+                usable_small) echo ADC_USABLE_BYTES=393216 ;;
                 unknown) : ;;
                 invalid) echo ADC_BAD_BLOCKS=unknown ;;
                 conflict) printf 'ADC_BAD_BLOCKS=0\nADC_BAD_BLOCKS=1\n' ;;
@@ -142,8 +147,10 @@ cp stale fixture
 reject install_image image stock
 [[ ! -s actions ]]
 cp stock fixture
-for FAIL in missing malformed wrong duplicate ambiguous bad unknown invalid conflict \
+for FAIL in missing malformed wrong duplicate ambiguous bad too_many_bad \
+            usable_unaligned usable_oversized usable_small unknown invalid conflict \
             stale remote sender unreadable last_change erase write sync; do
+    USABLE_BYTES=0
     : > actions
     reject install_image image stock
     case "$FAIL" in
@@ -154,10 +161,25 @@ for FAIL in missing malformed wrong duplicate ambiguous bad unknown invalid conf
     esac
     cp stock fixture
 done
+USABLE_BYTES=0
 FAIL=""
 : > actions
 install_image image stock
 [[ $(paste -sd, actions) == erase,write,sync ]]
+# Verify nanddump-derived usable capacity with 1 bad block (23 usable blocks):
+# a 24-block image is rejected, while a 23-block image flashes cleanly.
+USABLE_BYTES=0
+FAIL=usable_23
+: > actions
+reject install_image image stock
+[[ ! -s actions ]]
+truncate -s 3014656 image
+: > actions
+install_image image stock
+[[ $(paste -sd, actions) == erase,write,sync ]]
+[[ $USABLE_BYTES == 3014656 ]]
+FAIL=""
+USABLE_BYTES=0
 for size in 0 3145727 3145729; do
     truncate -s "$size" image
     reject install_image image stock

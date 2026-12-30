@@ -16,7 +16,7 @@ if [ "$CONN_OPTION" = "1" ]; then
     # shellcheck source=host-usb.sh
     source "$(dirname "$0")/host-usb.sh"
     # shellcheck disable=SC2034 # Pin the transfer listener to this verified device.
-    if ! USB_IFACE=$(verified_usb_route "$CAMERA_IP" 192.168.75.1); then
+    if ! USB_IFACE=$(ensure_usb_route "$CAMERA_IP" 192.168.75.1 5); then
         echo "No verified direct USB route with host address 192.168.75.1/24. Stopping." >&2
         exit 1
     fi

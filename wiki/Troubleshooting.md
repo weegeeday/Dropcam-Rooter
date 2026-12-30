@@ -23,7 +23,7 @@ Each run now uses a fresh, private directory. A pre-existing extraction path is 
 
 ## 4. USB route unavailable
 
-The scripts require a preconfigured direct route via an isolated USB gadget. They do not disable NetworkManager. A LAN route, a default gateway on the gadget, or an unexpected host address will fail the check.
+The scripts require a verified direct route via an isolated USB Ethernet gadget. If a single unconfigured, isolated USB gadget is detected, the scripts offer to unmanage it in NetworkManager and assign the expected host address (`10.9.9.2/24` during rooting, `192.168.75.1/24` in the toolkit). A LAN route, a default gateway on the gadget, an unexpected global IPv4 address, or multiple unconfigured USB gadgets will stop the auto-configuration check; set `DROPCAM_USB_IFACE=<interface>` if more than one USB gadget is attached.
 
 ---
 

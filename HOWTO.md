@@ -47,7 +47,7 @@ The front LED will remain off (appearing dead), but the camera will enumerate on
     chmod +x root_camera.sh
     ./root_camera.sh
     ```
-3.  Read the [safety requirements](README.md#host-network-and-configuration-safety). The utility expects an existing, isolated USB route. It leaves host networking untouched.
+3.  Read the [safety requirements](README.md#host-network-and-configuration-safety). The utility requires a verified, isolated USB route; if an unconfigured USB Ethernet gadget is detected, it will prompt before configuring `10.9.9.2/24` on that gadget.
 4.  The utility checks the configuration partition and saves a private dump. It refuses to overwrite a managed installation or proceed with unknown usable capacity. Preserve an independent backup before considering a flash operation. The raw image resets account access and exposes an unauthenticated shell. Do not proceed on an untrusted network.
 
 Once the flashing completion message is displayed, unplug the USB cable.
